@@ -23,7 +23,7 @@ spec:
           ports:
             - containerPort: 8080
           securityContext:
-            privileged: false
+            privileged: {{ .Values.privileged }}
             allowPrivilegeEscalation: false
             capabilities:
               drop:
