@@ -1,0 +1,29 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: bos-kyverno-deny-privileged
+  annotations:
+    pod-policies.kyverno.io/autogen-controllers: Deployment
+spec:
+  background: true
+  rules:
+    - name: deny-privileged
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  bos-security: enabled
+      validate:
+        failureAction: Enforce
+        message: "Privileged containers are forbidden"
+        pattern:
+          spec:
+            "=(initContainers)":
+              - "=(securityContext)":
+                  "=(privileged)": "false"
+            containers:
+              - "=(securityContext)":
+                  "=(privileged)": "false"
