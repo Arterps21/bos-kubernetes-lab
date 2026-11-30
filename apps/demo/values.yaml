@@ -1,2 +1,2 @@
 replicaCount: 4
-privileged: true
+privileged: false
