@@ -1,0 +1,94 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: bosbaseline
+spec:
+  crd:
+    spec:
+      names:
+        kind: BosBaseline
+      validation:
+        openAPIV3Schema:
+          type: object
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      code:
+        - engine: Rego
+          source:
+            version: "v1"
+            rego: |
+              package bosbaseline
+
+              pod_spec := input.review.object.spec if {
+                input.review.kind.kind == "Pod"
+              }
+
+              pod_spec := input.review.object.spec.template.spec if {
+                input.review.kind.kind == "Deployment"
+              }
+
+              containers := array.concat(
+                pod_spec.containers,
+                object.get(pod_spec, "initContainers", [])
+              )
+
+              # P02: hostNetwork
+              violation contains {"msg": "hostNetwork is forbidden"} if {
+                object.get(pod_spec, "hostNetwork", false) == true
+              }
+
+              # P03: hostPath
+              violation contains {"msg": "hostPath volumes are forbidden"} if {
+                volumes := object.get(pod_spec, "volumes", [])
+                v := volumes[_]
+                object.get(v, "hostPath", null) != null
+              }
+
+              # P04: root / runAsNonRoot
+              violation contains {"msg": "Containers must run as non-root"} if {
+                sc := object.get(pod_spec, "securityContext", {})
+                object.get(sc, "runAsNonRoot", false) != true
+              }
+
+              violation contains {"msg": "Containers must run as non-root"} if {
+                sc := object.get(pod_spec, "securityContext", {})
+                object.get(sc, "runAsUser", 1) == 0
+              }
+
+              violation contains {"msg": msg} if {
+                c := containers[_]
+                sc := object.get(c, "securityContext", {})
+                object.get(sc, "runAsNonRoot", true) == false
+                msg := sprintf("Container must run as non-root: %s", [c.name])
+              }
+
+              violation contains {"msg": msg} if {
+                c := containers[_]
+                sc := object.get(c, "securityContext", {})
+                object.get(sc, "runAsUser", 1) == 0
+                msg := sprintf("Container must run as non-root: %s", [c.name])
+              }
+
+              # P05: CPU/memory limits
+              violation contains {"msg": msg} if {
+                c := containers[_]
+                resources := object.get(c, "resources", {})
+                limits := object.get(resources, "limits", {})
+                object.get(limits, "cpu", "") == ""
+                msg := sprintf("CPU limit required for container: %s", [c.name])
+              }
+
+              violation contains {"msg": msg} if {
+                c := containers[_]
+                resources := object.get(c, "resources", {})
+                limits := object.get(resources, "limits", {})
+                object.get(limits, "memory", "") == ""
+                msg := sprintf("Memory limit required for container: %s", [c.name])
+              }
+
+              # P06: prohibited registry
+              violation contains {"msg": msg} if {
+                c := containers[_]
+                startswith(c.image, "bad.registry.local/")
+                msg := sprintf("Forbidden image registry: %s", [c.image])
+              }
