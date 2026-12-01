@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ssa-demo
+  namespace: bos-tests
+data:
+  mode: stable1
