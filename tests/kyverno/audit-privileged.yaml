@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: audit-privileged
+  namespace: bos-kyverno-audit
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+  containers:
+    - name: nginx
+      image: nginxinc/nginx-unprivileged:stable-alpine
+      securityContext:
+        privileged: true
+      resources:
+        limits:
+          cpu: 200m
+          memory: 128Mi
