@@ -1,0 +1,117 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: bos-kyverno-baseline
+  annotations:
+    pod-policies.kyverno.io/autogen-controllers: Deployment
+spec:
+  background: true
+  rules:
+
+    # P02: запрет hostNetwork
+    - name: deny-host-network
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  bos-security: enabled
+      validate:
+        failureAction: Enforce
+        message: "hostNetwork is forbidden"
+        pattern:
+          spec:
+            "=(hostNetwork)": "false"
+
+    # P03: запрет hostPath
+    - name: deny-host-path
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  bos-security: enabled
+      validate:
+        failureAction: Enforce
+        message: "hostPath volumes are forbidden"
+        pattern:
+          spec:
+            "=(volumes)":
+              - X(hostPath): "null"
+
+    # P04: обязательный non-root
+    - name: require-non-root
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  bos-security: enabled
+      validate:
+        failureAction: Enforce
+        message: "Containers must run as non-root"
+        pattern:
+          spec:
+            securityContext:
+              runAsNonRoot: "true"
+              "=(runAsUser)": ">0"
+            containers:
+              - "=(securityContext)":
+                  "=(runAsNonRoot)": "true"
+                  "=(runAsUser)": ">0"
+            "=(initContainers)":
+              - "=(securityContext)":
+                  "=(runAsNonRoot)": "true"
+                  "=(runAsUser)": ">0"
+
+    # P05: обязательные CPU и memory limits
+    - name: require-resource-limits
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  bos-security: enabled
+      validate:
+        failureAction: Enforce
+        message: "CPU and memory limits are required"
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+            "=(initContainers)":
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+
+    # P06: запрет недоверенного реестра
+    - name: deny-image-registry
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  bos-security: enabled
+      validate:
+        failureAction: Enforce
+        message: "Images from bad.registry.local are forbidden"
+        pattern:
+          spec:
+            containers:
+              - image: "!bad.registry.local/*"
+            "=(initContainers)":
+              - image: "!bad.registry.local/*"
