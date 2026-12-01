@@ -12,6 +12,7 @@ spec:
       labels:
         app: demo
     spec:
+      hostNetwork: {{ .Values.hostNetwork }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 101
