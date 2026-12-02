@@ -1,0 +1,27 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: bos-bench-hostnetwork
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  validations:
+    - expression: '!has(object.spec.hostNetwork) || object.spec.hostNetwork == false'
+      message: 'bench: hostNetwork forbidden'
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: bos-bench-hostnetwork-binding
+spec:
+  policyName: bos-bench-hostnetwork
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        bos-bench: enabled
