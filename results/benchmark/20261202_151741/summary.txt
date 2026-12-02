@@ -1,0 +1,9 @@
+mode          test        mean(ms)  p50(ms)  p95(ms)
+baseline      safe           9.29     9.19    10.61
+baseline      unsafe         9.42     9.30    10.79
+vap           safe          10.00     9.91    11.50
+vap           unsafe         6.57     6.49     7.76
+gatekeeper    safe           9.35     9.22    10.72
+gatekeeper    unsafe         8.46     8.27     9.67
+kyverno       safe           9.32     9.09    11.16
+kyverno       unsafe         8.42     8.31    10.10
